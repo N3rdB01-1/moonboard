@@ -1,0 +1,21 @@
+name: Build APK
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: echo y | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973"
+      - run: chmod +x gradlew
+      - run: ./gradlew :app:assembleVrModeDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moonboard-apk
+          path: app/build/outputs/apk/vrMode/debug/*.apk
