@@ -958,6 +958,7 @@ void VrMoonBoardApp::RenderVideoToTexture(
 
     glViewport(viewport_x[eye_index], 0, viewport_width[eye_index],
                screen_height_);
+      if (false) {
     std::array<float, 16> mvp_gl =
         (projection * view * model_matrix_).ToGlArray();
     glUniformMatrix4fv(line_mvp_uniform_, 1, GL_FALSE, mvp_gl.data());
@@ -973,7 +974,7 @@ void VrMoonBoardApp::RenderVideoToTexture(
                           desktop_title.data());
     glDrawArrays(GL_TRIANGLES, 0,
                  static_cast<GLsizei>(desktop_title.size() / 3));
-
+      }
     if (camera_enabled_) {
       glUniform4f(line_color_uniform_, 0.82f, 0.34f, 0.08f, 1.f);
       std::array<float, 16> camera_mvp_gl =
