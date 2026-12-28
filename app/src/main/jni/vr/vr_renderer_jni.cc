@@ -167,6 +167,11 @@ Java_com_limelight_vr_VrRenderer_nativeRecenterView(JNIEnv*, jobject, jlong hand
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_vr_VrRenderer_nativeToggleStationary(JNIEnv*, jobject, jlong handle) {
+  FromHandle(handle)->ToggleStationary();
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_vr_VrRenderer_nativeAdjustScreenPosition(JNIEnv*, jobject,
                                                             jlong handle,
                                                             jfloat deltaX,

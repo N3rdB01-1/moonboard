@@ -470,11 +470,11 @@ void VrMoonBoardApp::OnDrawFrame() {
   CardboardHeadTracker_getPose(head_tracker_, render_timestamp, kLandscapeLeft,
                                render_position, render_orientation);
 
-  //const std::array<float, 3> head_position = {render_position[0],
-  //                                            render_position[1],
-  //                                            render_position[2]};
-  const std::array<float, 3> head_position = {0.f, 0.f, 0.f};
-    
+  const bool stationary = stationary_.load();
+  const std::array<float, 3> head_position = {
+      stationary ? 0.f : render_position[0],
+      stationary ? 0.f : render_position[1],
+      stationary ? 0.f : render_position[2]};
   std::array<float, 4> head_orientation = {render_orientation[0],
                                            render_orientation[1],
                                            render_orientation[2],
@@ -518,7 +518,7 @@ void VrMoonBoardApp::OnDrawFrame() {
                         corrected_render.z, corrected_render.w};
   }
 
-  head_orientation = {0.f, 0.f, 0.f, 1.f};
+  if (stationary) head_orientation = {0.f, 0.f, 0.f, 1.f};
   SetCurrentFramePose(head_orientation);
   UpdatePanelDrag(head_position, head_orientation);
   RenderVideoToTexture(head_position, head_orientation);
@@ -540,7 +540,7 @@ void VrMoonBoardApp::OnDrawFrame() {
                           corrected_latest.z, corrected_latest.w};
   }
 
-  latest_orientation = {0.f, 0.f, 0.f, 1.f};
+  if (stationary) latest_orientation = {0.f, 0.f, 0.f, 1.f};
   float u_offset = 0.f;
   float v_offset = 0.f;
   if (has_render_pose_) {

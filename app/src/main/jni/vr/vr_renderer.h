@@ -1,6 +1,7 @@
 #ifndef VR_RENDERER_H_
 #define VR_RENDERER_H_
 
+#include <atomic>
 #include <array>
 #include <vector>
 
@@ -53,6 +54,7 @@ class VrMoonBoardApp {
   float GetScreenSize() const;
   void SetCurrentFramePose(const std::array<float, 4>& orientation);
   void RecenterView();
+  void ToggleStationary() { stationary_.store(!stationary_.load()); }
 
  private:
   void ResetRenderTarget();
@@ -128,6 +130,7 @@ class VrMoonBoardApp {
   bool has_render_pose_;
   bool skybox_enabled_ = true;
   float skybox_brightness_ = 1.0f;
+  std::atomic<bool> stationary_{false};
   std::array<float, 4> recenter_offset_;
   bool has_recenter_offset_;
   std::array<float, 4> current_recenter_offset_;
