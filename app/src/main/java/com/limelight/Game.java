@@ -163,6 +163,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private float vrPanelTouchDownY;
     private boolean vrPanelDragButtonDown;
     private Runnable vrPanelDragLongPress;
+    private boolean vrTapCandidate;
+    private long vrLastTapTime;
     private int activeLensSide = 0;
     private static final int LENS_SIDE_LEFT = 1;
     private static final int LENS_SIDE_RIGHT = 2;
@@ -2411,6 +2413,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             }
             lensDragActive = false;
             activeLensSide = 0;
+            vrTapCandidate = false;
+            vrLastTapTime = 0;
         }
 
         if (!lensLockEnabled && vrLensScaleDetector != null) {
@@ -2426,6 +2430,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 if (event.getPointerCount() == 1) {
                     vrPanelTouchDownX = event.getX(0);
                     vrPanelTouchDownY = event.getY(0);
+                    vrTapCandidate = true;
                     cancelVrPanelDragPress();
                     vrPanelDragLongPress = new Runnable() {
                         @Override
@@ -2457,6 +2462,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     int touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
                     if (dxFromDown * dxFromDown + dyFromDown * dyFromDown >
                             touchSlop * touchSlop) {
+                        vrTapCandidate = false;
                         cancelVrPanelDragPress();
                         if (!lensLockEnabled) {
                             if (!lensDragActive) {
@@ -2485,6 +2491,18 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             case MotionEvent.ACTION_POINTER_UP:
             case MotionEvent.ACTION_CANCEL:
                 cancelVrPanelDragPress();
+                if (event.getActionMasked() == MotionEvent.ACTION_UP
+                        && vrTapCandidate && !vrPanelDragButtonDown) {
+                    // Two quick taps recenter the view
+                    long now = event.getEventTime();
+                    if (vrLastTapTime != 0
+                            && now - vrLastTapTime <= ViewConfiguration.getDoubleTapTimeout()) {
+                        vrRenderer.recenterView();
+                        vrLastTapTime = 0;
+                    } else {
+                        vrLastTapTime = now;
+                    }
+                }
                 if (vrPanelDragButtonDown) {
                     vrPanelDragButtonDown = false;
                     vrRenderer.setPanelDragButtonPressed(false);
