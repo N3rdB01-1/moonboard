@@ -1,0 +1,132 @@
+diff --git a/app/src/main/java/com/limelight/vr/VrControlServer.java b/app/src/main/java/com/limelight/vr/VrControlServer.java
+index a1a2f98..84e47da 100644
+--- a/app/src/main/java/com/limelight/vr/VrControlServer.java
++++ b/app/src/main/java/com/limelight/vr/VrControlServer.java
+@@ -157,6 +157,11 @@ public class VrControlServer extends NanoHTTPD {
+                 return newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"ok\"}");
+             }
+             return newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"error\":\"no renderer\"}");
++        } else if (uri.equals("/stationary")) {
++            if (vrRenderer != null) {
++                vrRenderer.toggleStationary();
++            }
++            return newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"ok\"}");
+         } else if (uri.equals("/brightness")) {
+             if (vrRenderer != null) {
+                 List<String> q = session.getParameters().get("v");
+@@ -469,7 +474,8 @@ public class VrControlServer extends NanoHTTPD {
+             "<p>Adjust vertical bend (Void Sphere mode only)</p></div>" +
+             "<div class=\"card\"><h2>View</h2>" +
+             "<button class=\"btn\" onclick=\"fetch('/recenter')\">Recenter View</button>" +
+-            "<p>Reset view orientation to center</p></div>" +
++            "<p>Reset view orientation to center</p>" +
++            "<button class=\"btn\" onclick=\"fetch('/stationary')\">Look-around / Stationary</button></div>" +
+             "</body></html>";
+         return newFixedLengthResponse(Response.Status.OK, "text/html", html);
+     }
+diff --git a/app/src/main/java/com/limelight/vr/VrRenderer.java b/app/src/main/java/com/limelight/vr/VrRenderer.java
+index 1b7482a..716bf27 100644
+--- a/app/src/main/java/com/limelight/vr/VrRenderer.java
++++ b/app/src/main/java/com/limelight/vr/VrRenderer.java
+@@ -276,6 +276,10 @@ public class VrRenderer implements Renderer, SurfaceTexture.OnFrameAvailableList
+         nativeAdjustScreenRotation(nativeHandle, deltaRadians);
+     }
+ 
++    public void toggleStationary() {
++        nativeToggleStationary(nativeHandle);
++    }
++
+     public void recenterView() {
+         nativeRecenterView(nativeHandle);
+     }
+@@ -499,6 +503,7 @@ public class VrRenderer implements Renderer, SurfaceTexture.OnFrameAvailableList
+     private native void nativeAdjustScreenPosition(long handle, float deltaX, float deltaY);
+     private native void nativeAdjustScreenRotation(long handle, float deltaRadians);
+     private native void nativeRecenterView(long handle);
++    private native void nativeToggleStationary(long handle);
+     private native void nativeSetLensScale(long handle, float scale);
+     private native void nativeAdjustLeftLensOffset(long handle, float deltaX);
+     private native void nativeAdjustRightLensOffset(long handle, float deltaX);
+diff --git a/app/src/main/jni/vr/vr_renderer.cpp b/app/src/main/jni/vr/vr_renderer.cpp
+index e5faf09..9685020 100644
+--- a/app/src/main/jni/vr/vr_renderer.cpp
++++ b/app/src/main/jni/vr/vr_renderer.cpp
+@@ -470,11 +470,11 @@ void VrMoonBoardApp::OnDrawFrame() {
+   CardboardHeadTracker_getPose(head_tracker_, render_timestamp, kLandscapeLeft,
+                                render_position, render_orientation);
+ 
+-  //const std::array<float, 3> head_position = {render_position[0],
+-  //                                            render_position[1],
+-  //                                            render_position[2]};
+-  const std::array<float, 3> head_position = {0.f, 0.f, 0.f};
+-    
++  const bool stationary = stationary_.load();
++  const std::array<float, 3> head_position = {
++      stationary ? 0.f : render_position[0],
++      stationary ? 0.f : render_position[1],
++      stationary ? 0.f : render_position[2]};
+   std::array<float, 4> head_orientation = {render_orientation[0],
+                                            render_orientation[1],
+                                            render_orientation[2],
+@@ -518,7 +518,7 @@ void VrMoonBoardApp::OnDrawFrame() {
+                         corrected_render.z, corrected_render.w};
+   }
+ 
+-  head_orientation = {0.f, 0.f, 0.f, 1.f};
++  if (stationary) head_orientation = {0.f, 0.f, 0.f, 1.f};
+   SetCurrentFramePose(head_orientation);
+   UpdatePanelDrag(head_position, head_orientation);
+   RenderVideoToTexture(head_position, head_orientation);
+@@ -540,7 +540,7 @@ void VrMoonBoardApp::OnDrawFrame() {
+                           corrected_latest.z, corrected_latest.w};
+   }
+ 
+-  latest_orientation = {0.f, 0.f, 0.f, 1.f};
++  if (stationary) latest_orientation = {0.f, 0.f, 0.f, 1.f};
+   float u_offset = 0.f;
+   float v_offset = 0.f;
+   if (has_render_pose_) {
+diff --git a/app/src/main/jni/vr/vr_renderer.h b/app/src/main/jni/vr/vr_renderer.h
+index 8096b7a..8e5c3ee 100644
+--- a/app/src/main/jni/vr/vr_renderer.h
++++ b/app/src/main/jni/vr/vr_renderer.h
+@@ -1,6 +1,7 @@
+ #ifndef VR_RENDERER_H_
+ #define VR_RENDERER_H_
+ 
++#include <atomic>
+ #include <array>
+ #include <vector>
+ 
+@@ -53,6 +54,7 @@ class VrMoonBoardApp {
+   float GetScreenSize() const;
+   void SetCurrentFramePose(const std::array<float, 4>& orientation);
+   void RecenterView();
++  void ToggleStationary() { stationary_.store(!stationary_.load()); }
+ 
+  private:
+   void ResetRenderTarget();
+@@ -128,6 +130,7 @@ class VrMoonBoardApp {
+   bool has_render_pose_;
+   bool skybox_enabled_ = true;
+   float skybox_brightness_ = 1.0f;
++  std::atomic<bool> stationary_{false};
+   std::array<float, 4> recenter_offset_;
+   bool has_recenter_offset_;
+   std::array<float, 4> current_recenter_offset_;
+diff --git a/app/src/main/jni/vr/vr_renderer_jni.cc b/app/src/main/jni/vr/vr_renderer_jni.cc
+index 216af75..607e04a 100644
+--- a/app/src/main/jni/vr/vr_renderer_jni.cc
++++ b/app/src/main/jni/vr/vr_renderer_jni.cc
+@@ -166,6 +166,11 @@ Java_com_limelight_vr_VrRenderer_nativeRecenterView(JNIEnv*, jobject, jlong hand
+   FromHandle(handle)->RecenterView();
+ }
+ 
++extern "C" JNIEXPORT void JNICALL
++Java_com_limelight_vr_VrRenderer_nativeToggleStationary(JNIEnv*, jobject, jlong handle) {
++  FromHandle(handle)->ToggleStationary();
++}
++
+ extern "C" JNIEXPORT void JNICALL
+ Java_com_limelight_vr_VrRenderer_nativeAdjustScreenPosition(JNIEnv*, jobject,
+                                                             jlong handle,
