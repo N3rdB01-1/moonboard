@@ -276,6 +276,10 @@ public class VrRenderer implements Renderer, SurfaceTexture.OnFrameAvailableList
         nativeAdjustScreenRotation(nativeHandle, deltaRadians);
     }
 
+    public void toggleStationary() {
+        nativeToggleStationary(nativeHandle);
+    }
+
     public void recenterView() {
         nativeRecenterView(nativeHandle);
     }
@@ -499,6 +503,7 @@ public class VrRenderer implements Renderer, SurfaceTexture.OnFrameAvailableList
     private native void nativeAdjustScreenPosition(long handle, float deltaX, float deltaY);
     private native void nativeAdjustScreenRotation(long handle, float deltaRadians);
     private native void nativeRecenterView(long handle);
+    private native void nativeToggleStationary(long handle);
     private native void nativeSetLensScale(long handle, float scale);
     private native void nativeAdjustLeftLensOffset(long handle, float deltaX);
     private native void nativeAdjustRightLensOffset(long handle, float deltaX);

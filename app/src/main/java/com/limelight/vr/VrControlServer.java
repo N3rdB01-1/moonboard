@@ -157,6 +157,11 @@ public class VrControlServer extends NanoHTTPD {
                 return newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"ok\"}");
             }
             return newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "application/json", "{\"error\":\"no renderer\"}");
+        } else if (uri.equals("/stationary")) {
+            if (vrRenderer != null) {
+                vrRenderer.toggleStationary();
+            }
+            return newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"ok\"}");
         } else if (uri.equals("/brightness")) {
             if (vrRenderer != null) {
                 List<String> q = session.getParameters().get("v");
@@ -469,7 +474,8 @@ public class VrControlServer extends NanoHTTPD {
             "<p>Adjust vertical bend (Void Sphere mode only)</p></div>" +
             "<div class=\"card\"><h2>View</h2>" +
             "<button class=\"btn\" onclick=\"fetch('/recenter')\">Recenter View</button>" +
-            "<p>Reset view orientation to center</p></div>" +
+            "<p>Reset view orientation to center</p>" +
+            "<button class=\"btn\" onclick=\"fetch('/stationary')\">Look-around / Stationary</button></div>" +
             "</body></html>";
         return newFixedLengthResponse(Response.Status.OK, "text/html", html);
     }
